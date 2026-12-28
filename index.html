@@ -19,12 +19,16 @@ h1{font-size:1.25rem;margin:4px 0 12px}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:42px}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tabs button{padding:6px 2px;font-size:.85rem;line-height:1.25}
+.opts.rd .t{font-size:1rem}.opts.rd .t span{display:block}
+.q.r{font-size:1.25rem}
 .tabs button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
 .seg{display:flex;gap:4px}
 select,input[type=search]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:42px;max-width:100%}
-label.chk{display:flex;gap:6px;align-items:center;min-height:42px}
+input[type=file]{width:100%;min-width:0}
+label.chk{max-width:100%;display:flex;gap:6px;align-items:center;min-height:42px}
 .score{color:var(--mute);font-size:.9rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center;margin:10px 0}
 .q{font-size:2rem;line-height:1.7;overflow-wrap:anywhere}
@@ -51,8 +55,8 @@ rt{font-size:.6em;color:var(--mute)}
 .next{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 .next button{display:block;width:100%;max-width:732px;margin:0 auto;background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:700;min-height:48px}
 table{width:100%;border-collapse:collapse;font-size:.9rem}
-th,td{border-bottom:1px solid var(--line);padding:8px 4px;text-align:left;vertical-align:top}
-td.r,th.r{text-align:right;white-space:nowrap}
+th,td{overflow-wrap:anywhere;border-bottom:1px solid var(--line);padding:8px 4px;text-align:left;vertical-align:top}
+td.r,th.r{text-align:right;white-space:nowrap;overflow-wrap:normal}
 textarea{width:100%;height:90px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:.8rem}
 footer{color:var(--mute);font-size:.75rem;margin-top:28px}
 footer a{color:inherit}
@@ -95,9 +99,14 @@ const grammar=DATA.g.map(g=>{
   return {...g,id:'g'+g.n,pat,rom,label,group};
 });
 
+const readings=kanji.map(k=>({...k,id:'r'+k.n,rs:[k.on,k.kun].join('、').split('、').filter(Boolean).map(x=>x.replace(/[()\-]/g,'').replace(/[ァ-ン]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)))}));
+const isKanji=()=>tab==='kanji'||tab==='reading';
+const yomi=k=>`<span>音 ${esc(k.on||'–')}</span><span>訓 ${esc(k.kun||'–')}</span>`;
+
 const SETS={
  vocab:{name:'Vocab',items:vocab,chunk:100},
- kanji:{name:'Kanji',items:kanji,chunk:20},
+ kanji:{name:'Kanji (Meaning)',items:kanji,chunk:20},
+ reading:{name:'Kanji (Reading)',items:readings,chunk:20},
  grammar:{name:'Grammar',items:grammar,chunk:25}
 };
 
@@ -137,6 +146,7 @@ function pick(a){
 function clash(a,b){
   if(a.id===b.id)return true;
   if(tab==='grammar')return a.group===b.group||a.pat===b.pat;
+  if(tab==='reading')return a.rs.some(x=>b.rs.includes(x));
   if(a.sn.some(x=>b.sn.includes(x)))return true;
   if(tab==='vocab')return a.w===b.w||(a.syn>=0&&a.syn===b.syn);
   return false;
@@ -164,6 +174,7 @@ function prompt(){
   const {item:i}=cur,o=opt(),je=o.dir==='je';
   if(tab==='vocab')return je?`<div class="q" lang="ja">${esc(i.w)}</div>${o.help&&i.r&&i.r!==i.w?`<div class="sub" lang="ja">${esc(i.r)}</div>`:''}`
     :`<div class="q s">${esc(i.g)}</div><div class="sub">${esc(i.d)}</div>`;
+  if(tab==='reading')return je?`<div class="q k" lang="ja">${i.k}</div><div class="sub">How is it read?</div>`:`<div class="q s r opts rd" style="display:block" lang="ja"><div class="t">${yomi(i)}</div></div><div class="sub">Which kanji is read this way?</div>`;
   if(tab==='kanji')return je?`<div class="q k" lang="ja">${i.k}</div>`:`<div class="q s">${esc(i.m)}</div>`;
   const ex=i.ex[cur.exi];
   return je?`<div class="q s" lang="ja">${withReadings(i.pat)}</div>${o.help&&i.rom?`<div class="sub">${esc(i.rom)}</div>`:''}<div class="ex" lang="ja">${ex[0]}</div>`
@@ -172,6 +183,7 @@ function prompt(){
 function optionText(c){
   const o=opt(),je=o.dir==='je';
   if(tab==='vocab')return je?esc(c.g):`<span lang="ja">${esc(c.w)}</span>${o.help&&c.r&&c.r!==c.w?`<small lang="ja">${esc(c.r)}</small>`:''}`;
+  if(tab==='reading')return je?`<span lang="ja">${yomi(c)}</span>`:`<span lang="ja">${c.k}</span>`;
   if(tab==='kanji')return je?esc(c.m):`<span lang="ja">${c.k}</span>`;
   return je?esc(c.label):`<span lang="ja">${esc(c.pat)}</span>${o.help&&c.rom?`<small>${esc(c.rom)}</small>`:''}`;
 }
@@ -186,16 +198,17 @@ const PATTERN_READINGS={'帰ります':['帰','かえ'],'戻ります':['戻','�
 const withReadings=t=>esc(t).replace(new RegExp(Object.keys(PATTERN_READINGS).join('|'),'g'),m=>{const [k,r]=PATTERN_READINGS[m];return m.replace(k,`<ruby>${k}<rt>${r}</rt></ruby>`)});
 function detail(i){
   if(tab==='vocab')return `<p lang="ja" style="font-size:1.3rem">${esc(i.w)}${i.r?`　【${esc(i.r)}】`:''}</p><p><b>${esc(i.g)}</b>${i.d?' · '+esc(i.d):''}</p>${i.ex?`<p class="ex" lang="ja">${i.x}</p><p class="sub">${esc(i.en)}</p>`:''}`;
-  if(tab==='kanji')return `<p><span lang="ja" style="font-size:2.4rem">${i.k}</span>　<b>${esc(i.m)}</b></p><p lang="ja">音 ${esc(i.on||'–')}<br>訓 ${esc(i.kun||'–')}</p>${i.words.length?`<p class="sub">N5 words: ${i.words.map(v=>`<span lang="ja">${esc(v.w)}（${esc(v.r||v.w)}）</span> ${esc(v.g)}`).join(' · ')}</p>`:''}`;
+  if(isKanji())return `<p><span lang="ja" style="font-size:2.4rem">${i.k}</span>　<b>${esc(i.m)}</b></p><p lang="ja">音 ${esc(i.on||'–')}<br>訓 ${esc(i.kun||'–')}</p>${i.words.length?`<p class="sub">N5 words: ${i.words.map(v=>`<span lang="ja">${esc(v.w)}（${esc(v.r||v.w)}）</span> ${esc(v.g)}`).join(' · ')}</p>`:''}`;
   return `<p lang="ja" style="font-size:1.2rem"><b>${withReadings(i.pat)}</b> <span class="sub">${esc(i.rom)}</span></p><p><b>${esc(i.label)}</b><br>${withReadings(i.m)}</p><p lang="ja">${withReadings(i.f)}</p>${grammarExamples(i)}`;
 }
+const dirNames=t=>t==='reading'?[['je','Kanji → Reading'],['ej','Reading → Kanji']]:[['je','Japanese → English'],['ej','English → Japanese']];
 function controls(){
   const o=opt(),S=SETS[tab];
   let r=`<option value="all">All ${S.items.length}</option>`;
   for(let s=0;s<S.items.length;s+=S.chunk)r+=`<option value="${s}">#${s+1}–${Math.min(s+S.chunk,S.items.length)}</option>`;
-  const help={vocab:'Show readings',kanji:'',grammar:'Furigana & romaji'}[tab];
+  const help={vocab:'Show readings',kanji:'',reading:'',grammar:'Furigana & romaji'}[tab];
   return `<div class="bar"><div class="seg" role="group" aria-label="Direction">
-  <button data-dir="je" aria-pressed="${o.dir==='je'}">Japanese → English</button><button data-dir="ej" aria-pressed="${o.dir==='ej'}">English → Japanese</button></div></div>
+  ${dirNames(tab).map(([d,n])=>`<button data-dir="${d}" aria-pressed="${o.dir===d}">${n}</button>`).join('')}</div></div>
   <div class="bar"><select id="range" aria-label="Entry range">${r}</select>
   <select id="mode" aria-label="Practice mode"><option value="smart">Smart mix</option><option value="random">Random</option><option value="new">New only</option><option value="weak">Weak only</option></select>
   ${help?`<label class="chk"><input type="checkbox" id="help" ${o.help?'checked':''}> ${help}</label>`:''}</div>`;
@@ -212,7 +225,7 @@ function drawQuiz(){
   if(!cur){h+=`<div class="card">No ${o.mode==='new'?'unseen':'weak'} entries in this range. Pick another range or mode.</div>`}
   else{
     const {item,opts,picked}=cur,done=picked!==null,x=stat(item.id,o.dir);
-    const cls=o.dir==='je'?'':tab==='kanji'?'kj':'jp';
+    const cls=o.dir==='je'?(tab==='reading'?'rd':''):isKanji()?'kj':'jp';
     h+=`<div class="${o.help?'':'nofuri'}"><div class="card">${prompt()}<div class="sub" style="font-size:.75rem;margin-top:8px">#${item.n} · ${x.s?`your record ${x.c}/${x.s} (${pct(x.c,x.s)})`:'new'}</div></div>
     <div class="opts ${cls}">${opts.map((c,n)=>`<button data-n="${n}" ${done?'disabled':''} class="${done?(c===item?'ok':n===picked?'no':''):''}"><span class="n">${done&&c===item?'✓':done&&n===picked?'✗':n+1}</span><span class="t">${optionText(c)}</span></button>`).join('')}</div></div>`;
     if(done){
@@ -232,19 +245,20 @@ function answer(n){
 }
 
 /* ---------- progress page ---------- */
-const nameOf=(set,i)=>set==='vocab'?[i.w+(i.r&&i.r!==i.w?`（${i.r}）`:''),i.g]:set==='kanji'?[i.k,i.m]:[i.pat,i.label];
+const nameOf=(set,i)=>set==='vocab'?[i.w+(i.r&&i.r!==i.w?`（${i.r}）`:''),i.g]:set==='kanji'?[i.k,i.m]:set==='reading'?[i.k,`音 ${i.on||'–'} ／ 訓 ${i.kun||'–'}`]:[i.pat,i.label];
 function drawStats(){
   const u=statsUI;
   $('#view').innerHTML=`<div class="bar"><select id="sset">${Object.entries(SETS).map(([k,s])=>`<option value="${k}">${s.name}</option>`).join('')}</select>
-  <select id="sdir"><option value="je">Japanese → English</option><option value="ej">English → Japanese</option></select>
+  <select id="sdir"></select>
   <select id="ssort"><option value="weak">Weakest first</option><option value="num">List order</option><option value="most">Most practised</option></select>
   <input type="search" id="sq" placeholder="Search" aria-label="Search entries"></div><div id="tbl"></div>
   <h2 style="font-size:1rem">Back up or move progress</h2>
   <p class="sub">Progress stays in this browser only. To copy it to another device, export here, send yourself the text or file, then import there.</p>
   <div class="bar"><button id="exp">Export</button><button id="imp">Import from box</button><label class="chk">or file <input type="file" id="file" accept=".json,.txt"></label><button id="reset">Reset all</button></div>
   <textarea id="box" aria-label="Progress data" placeholder="Exported progress appears here. Paste here to import."></textarea><p id="msg" role="status"></p>`;
-  $('#sset').value=u.set;$('#sdir').value=u.dir;$('#ssort').value=u.sort;$('#sq').value=u.q;drawTable();
+  $('#sset').value=u.set;dirOptions();$('#sdir').value=u.dir;$('#ssort').value=u.sort;$('#sq').value=u.q;drawTable();
 }
+const dirOptions=()=>{$('#sdir').innerHTML=dirNames(statsUI.set).map(([d,n])=>`<option value="${d}">${n}</option>`).join('');$('#sdir').value=statsUI.dir};
 function drawTable(){
   const u=statsUI,q=u.q.toLowerCase();
   let rows=SETS[u.set].items.map(i=>({i,x:stat(i.id,u.dir),nm:nameOf(u.set,i)})).filter(r=>!q||r.nm.join(' ').toLowerCase().includes(q));
@@ -252,14 +266,14 @@ function drawTable(){
   if(u.sort==='weak')rows.sort((a,b)=>rate(a)-rate(b)||b.x.s-a.x.s||a.i.n-b.i.n);
   if(u.sort==='most')rows.sort((a,b)=>b.x.s-a.x.s||a.i.n-b.i.n);
   const t=rows.reduce((p,r)=>({s:p.s+r.x.s,c:p.c+r.x.c}),{s:0,c:0});
-  $('#tbl').innerHTML=`<p class="score">${rows.length} entries · ${t.c}/${t.s} correct (${pct(t.c,t.s)})</p><table><thead><tr><th>Entry</th><th>Meaning</th><th class="r">Right</th><th class="r">Rate</th></tr></thead><tbody>${rows.map(r=>`<tr><td lang="ja">${esc(r.nm[0])}</td><td>${esc(r.nm[1])}</td><td class="r">${r.x.c}/${r.x.s}</td><td class="r">${pct(r.x.c,r.x.s)}</td></tr>`).join('')}</tbody></table>`;
+  $('#tbl').innerHTML=`<p class="score">${rows.length} entries · ${t.c}/${t.s} correct (${pct(t.c,t.s)})</p><table><thead><tr><th>Entry</th><th>${u.set==='reading'?'Reading':'Meaning'}</th><th class="r">Right</th><th class="r">Rate</th></tr></thead><tbody>${rows.map(r=>`<tr><td lang="ja">${esc(r.nm[0])}</td><td>${esc(r.nm[1])}</td><td class="r">${r.x.c}/${r.x.s}</td><td class="r">${pct(r.x.c,r.x.s)}</td></tr>`).join('')}</tbody></table>`;
 }
 function importText(t){
   try{
     const d=JSON.parse(t);if(!d.stats||typeof d.stats!=='object')throw 0;
     let n=0;
     for(const [k,x] of Object.entries(d.stats)){
-      if(!/^[vkg]\d+:(je|ej)$/.test(k)||!Number.isFinite(x.s)||!Number.isFinite(x.c))continue;
+      if(!/^[vkgr]\d+:(je|ej)$/.test(k)||!Number.isFinite(x.s)||!Number.isFinite(x.c))continue;
       if(!store.stats[k]||x.s>store.stats[k].s){store.stats[k]={s:x.s,c:x.c,k:+x.k||0};n++}
     }
     save();drawStats();$('#msg').textContent=`Imported ${n} records.`;
@@ -295,7 +309,7 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='range'||t.id==='mode'){opt()[t.id]=t.value;save();recent=[];nextQ()}
   else if(t.id==='help'){opt().help=t.checked;save();drawQuiz()}
-  else if(t.id==='sset'){statsUI.set=t.value;drawTable()}
+  else if(t.id==='sset'){statsUI.set=t.value;dirOptions();drawTable()}
   else if(t.id==='sdir'){statsUI.dir=t.value;drawTable()}
   else if(t.id==='ssort'){statsUI.sort=t.value;drawTable()}
   else if(t.id==='file'&&t.files[0])t.files[0].text().then(importText);
